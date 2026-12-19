@@ -183,6 +183,24 @@ table.feuille td.r,table.feuille th.r{text-align:right}
 .hist .s{color:var(--muted);font-size:13px}
 .hist .v{font-weight:800;font-size:20px}
 
+/* Verrouillage */
+.lock{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;
+  padding:env(safe-area-inset-top) 24px env(safe-area-inset-bottom);
+  background:radial-gradient(90% 60% at 20% 0%,rgba(255,184,0,.35),transparent 70%),radial-gradient(80% 60% at 100% 60%,rgba(94,92,230,.45),transparent 70%),rgba(5,7,13,.92);transition:opacity .35s}
+.lock.hidden{opacity:0;pointer-events:none}
+body.locked .app,body.locked .dock,body.locked .sheet,body.locked .sheet-bg{visibility:hidden}
+.lock .ico{font-size:44px}
+.lock h2{font-size:22px;font-weight:700;text-align:center}
+.lock .hint{color:var(--muted);font-size:14px;min-height:18px;text-align:center}
+.dots{display:flex;gap:18px}
+.dots span{width:15px;height:15px;border-radius:50%;border:1.5px solid rgba(255,255,255,.8);transition:background .15s}
+.dots span.on{background:#fff}
+.dots.shake{animation:shake .45s}
+@keyframes shake{20%,60%{transform:translateX(-12px)}40%,80%{transform:translateX(12px)}}
+.lock .pad{width:min(300px,100%);gap:16px}
+.lock .key{height:74px;border-radius:50%;width:74px;justify-self:center;font-size:30px}
+.lock .key.ghost{background:none;border:none;box-shadow:none;font-size:15px;color:var(--muted)}
+.lock .forgot{background:none;border:none;color:var(--muted);font:inherit;font-size:14px;text-decoration:underline;cursor:pointer}
 .toast{position:fixed;top:calc(16px + env(safe-area-inset-top));left:50%;transform:translate(-50%,-150%);padding:12px 20px;border-radius:999px;font-weight:700;z-index:20;transition:transform .45s cubic-bezier(.3,1.5,.5,1)}
 .toast.show{transform:translate(-50%,0)}
 
@@ -190,7 +208,7 @@ table.feuille td.r,table.feuille th.r{text-align:right}
 #print{display:none}
 @media print{
   body{background:#fff;color:#000;padding:0}
-  .bg,.app,.dock,.sheet,.sheet-bg,.toast{display:none!important}
+  .bg,.app,.dock,.sheet,.sheet-bg,.toast,.lock{display:none!important}
   #print{display:block;font-family:Helvetica,Arial,sans-serif;color:#000;padding:20px}
   #print h1{font-size:22px;margin-bottom:4px}
   #print table{width:100%;border-collapse:collapse;margin-top:14px;font-size:13px}
@@ -202,13 +220,25 @@ table.feuille td.r,table.feuille th.r{text-align:right}
 <body>
 <div class="bg"><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div></div>
 
+<div class="lock" id="lock">
+  <div class="ico">🔒</div>
+  <h2 id="lockTitle">Entre ton code</h2>
+  <div class="dots" id="dots"><span></span><span></span><span></span><span></span></div>
+  <div class="hint" id="lockHint"></div>
+  <div class="pad" id="lockPad"></div>
+  <button class="forgot" id="forgot">Code oublié ?</button>
+</div>
+
 <div class="app">
   <header>
     <div>
       <h1>Mes Courses 🚕</h1>
       <div class="date" id="dateLbl"></div>
     </div>
-    <button class="icon-btn glass press" id="histBtn" title="Historique">🗂️</button>
+    <div style="display:flex;gap:10px">
+      <button class="icon-btn glass press" id="lockBtn" title="Verrouiller">🔒</button>
+      <button class="icon-btn glass press" id="histBtn" title="Historique">🗂️</button>
+    </div>
   </header>
 
   <div class="today glass">
@@ -505,6 +535,72 @@ document.querySelectorAll('.sheet').forEach(sh => { // glisser vers le bas pour 
   sh.addEventListener('touchstart', e => { if(sh.scrollTop<=0) y0 = e.touches[0].clientY; }, {passive:true});
   sh.addEventListener('touchend', e => { if(y0!==null && e.changedTouches[0].clientY - y0 > 90) closeSheets(); y0=null; });
 });
+
+/* ---------- Code PIN ----------
+   Le code n'est jamais écrit dans le programme : il est créé sur le téléphone,
+   et seule une empreinte (SHA-256 + sel aléatoire) y est gardée. */
+const KEY_PIN = 'taxi.pin';
+let pinStep = 'enter', pinBuf = '', pinFirst = '';
+const LOCK_AFTER = 60 * 1000; // reverrouille après 1 min en arrière-plan
+let hiddenAt = null;
+
+async function hashPin(pin, salt){
+  const data = new TextEncoder().encode(salt + ':' + pin);
+  const h = await crypto.subtle.digest('SHA-256', data);
+  return [...new Uint8Array(h)].map(b => b.toString(16).padStart(2,'0')).join('');
+}
+function paintDots(){ document.querySelectorAll('#dots span').forEach((d,i) => d.classList.toggle('on', i < pinBuf.length)); }
+function lockScreen(){
+  const has = !!localStorage.getItem(KEY_PIN);
+  pinStep = has ? 'enter' : 'create'; pinBuf = ''; pinFirst = '';
+  $('lockTitle').textContent = has ? 'Entre ton code' : 'Crée ton code à 4 chiffres';
+  $('lockHint').textContent = has ? '' : 'Il te sera demandé à chaque ouverture';
+  $('forgot').style.display = has ? '' : 'none';
+  paintDots(); closeSheets(); $('lock').classList.remove('hidden'); document.body.classList.add('locked');
+}
+function unlock(){ $('lock').classList.add('hidden'); document.body.classList.remove('locked'); pinBuf = ''; paintDots(); }
+function wrong(msg){
+  const d = $('dots'); d.classList.remove('shake'); void d.offsetWidth; d.classList.add('shake');
+  vibrate(120); $('lockHint').textContent = msg;
+  setTimeout(() => { pinBuf = ''; paintDots(); }, 350);
+}
+async function pinComplete(){
+  if(pinStep === 'create'){
+    pinFirst = pinBuf; pinBuf = ''; pinStep = 'confirm';
+    $('lockTitle').textContent = 'Confirme ton code'; $('lockHint').textContent = ''; paintDots();
+  } else if(pinStep === 'confirm'){
+    if(pinBuf !== pinFirst){ pinStep = 'create'; pinFirst = ''; $('lockTitle').textContent = 'Crée ton code à 4 chiffres'; return wrong('Les deux codes ne sont pas pareils, recommence'); }
+    const salt = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2,'0')).join('');
+    localStorage.setItem(KEY_PIN, JSON.stringify({salt, hash: await hashPin(pinBuf, salt)}));
+    unlock(); toast('Code enregistré 🔒');
+  } else {
+    const {salt, hash} = JSON.parse(localStorage.getItem(KEY_PIN));
+    if(await hashPin(pinBuf, salt) === hash) unlock(); else wrong('Code incorrect');
+  }
+}
+$('lockPad').innerHTML = ['1','2','3','4','5','6','7','8','9','','0','⌫'].map(k =>
+  k ? `<button class="key press ${k==='⌫'?'ghost':''}" data-k="${k}">${k}</button>` : '<span></span>').join('');
+$('lockPad').onclick = e => {
+  const b = e.target.closest('.key'); if(!b || pinBuf.length >= 4 && b.dataset.k !== '⌫') return;
+  vibrate();
+  if(b.dataset.k === '⌫') pinBuf = pinBuf.slice(0,-1);
+  else pinBuf += b.dataset.k;
+  paintDots();
+  if(pinBuf.length === 4) setTimeout(pinComplete, 120);
+};
+$('forgot').onclick = () => {
+  if(!confirm('Sans le code, la seule solution est de TOUT effacer : courses du jour et historique. Ça ne peut pas être annulé. Continuer ?')) return;
+  if(!confirm('Dernière confirmation : tout effacer et créer un nouveau code ?')) return;
+  [KEY_PIN, KEY_DAY, KEY_HIST].forEach(k => localStorage.removeItem(k));
+  day = {start: Date.now(), courses: []}; hist = [];
+  render(); lockScreen();
+};
+$('lockBtn').onclick = lockScreen;
+document.addEventListener('visibilitychange', () => {
+  if(document.hidden) hiddenAt = Date.now();
+  else if(hiddenAt && Date.now() - hiddenAt > LOCK_AFTER) lockScreen();
+});
+lockScreen();
 
 let tt;
 function toast(msg){ const t=$('toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(tt); tt=setTimeout(()=>t.classList.remove('show'),1800); }

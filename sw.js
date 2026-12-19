@@ -1,7 +1,7 @@
 // Hors connexion : garde une copie de l'appli sur le téléphone.
 // Réseau d'abord (dernière version si Internet), sinon la copie enregistrée.
 // Les courses, elles, restent uniquement dans le téléphone (localStorage), jamais en ligne.
-const CACHE = 'courses-v1';
+const CACHE = 'courses-v2';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(
