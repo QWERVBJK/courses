@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Mes Courses">
+<meta name="theme-color" content="#0b0f1a">
+<title>Mes Courses Taxi</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-192.png">
+<style>
+:root{
+  --glass: rgba(255,255,255,.10);
+  --glass-strong: rgba(255,255,255,.18);
+  --stroke: rgba(255,255,255,.28);
+  --text: #fff;
+  --muted: rgba(255,255,255,.62);
+  --accent: #ffd60a;
+  --web: #0a84ff; --uber: #bf5af2; --cash: #30d158; --carte: #ff9f0a; --bon: #ff375f;
+  --r: 26px;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", sans-serif;
+  color:var(--text); background:#05070d; overflow-x:hidden;
+  padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+  -webkit-font-smoothing:antialiased; user-select:none;
+}
+/* Fond animé coloré, visible à travers le verre */
+.bg{position:fixed;inset:0;z-index:-1;overflow:hidden;background:radial-gradient(120% 80% at 50% 0%,#1a1f3a 0%,#05070d 70%)}
+.blob{position:absolute;border-radius:50%;filter:blur(70px);opacity:.75;animation:float 18s ease-in-out infinite alternate}
+.b1{width:420px;height:420px;background:#ffb800;top:-120px;left:-100px}
+.b2{width:380px;height:380px;background:#5e5ce6;top:30%;right:-140px;animation-delay:-6s}
+.b3{width:340px;height:340px;background:#ff375f;bottom:-120px;left:10%;animation-delay:-12s;opacity:.5}
+@keyframes float{to{transform:translate(60px,80px) scale(1.15)}}
+
+/* Verre liquide */
+.glass{
+  position:relative;
+  background:linear-gradient(135deg,rgba(255,255,255,.16),rgba(255,255,255,.05));
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  border:1px solid var(--stroke);
+  border-radius:var(--r);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.45), inset 0 -1px 0 rgba(255,255,255,.08), 0 10px 40px rgba(0,0,0,.35);
+}
+.glass::before{ /* reflet */
+  content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  background:linear-gradient(180deg,rgba(255,255,255,.22) 0%,rgba(255,255,255,0) 45%);
+  mask:linear-gradient(#000,#000);opacity:.6;
+}
+.press{transition:transform .18s cubic-bezier(.3,1.6,.5,1), background .2s, box-shadow .2s;cursor:pointer}
+.press:active{transform:scale(.93)}
+
+.app{max-width:520px;margin:0 auto;padding:18px 16px 120px}
+header{display:flex;align-items:center;justify-content:space-between;padding:6px 4px 16px}
+header h1{font-size:30px;font-weight:800;letter-spacing:-.5px}
+header .date{color:var(--muted);font-size:14px;margin-top:2px;text-transform:capitalize}
+.icon-btn{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;font-size:20px;border:none;color:#fff}
+
+/* Total du jour */
+.today{padding:20px 22px;margin-bottom:14px;display:flex;justify-content:space-between;align-items:flex-end}
+.today .lbl{color:var(--muted);font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.6px}
+.today .big{font-size:40px;font-weight:800;letter-spacing:-1px;margin-top:4px}
+.today .cnt{text-align:right;color:var(--muted);font-size:14px}
+.today .cnt b{display:block;color:#fff;font-size:26px}
+
+/* Saisie */
+.entry{padding:18px;margin-bottom:14px}
+.amount{
+  font-size:56px;font-weight:800;text-align:center;letter-spacing:-1.5px;padding:8px 0 14px;
+  font-variant-numeric:tabular-nums;min-height:84px
+}
+.amount .cur{font-size:32px;color:var(--muted);margin-left:4px}
+.amount.empty{color:rgba(255,255,255,.35)}
+.modes{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-bottom:14px}
+.mode{
+  border:none;color:#fff;font-weight:600;font-size:14px;line-height:1.15;font-family:inherit;padding:12px 6px;border-radius:18px;
+  background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.15);
+  display:flex;flex-direction:column;align-items:center;gap:6px;
+}
+.mode .dot{width:10px;height:10px;border-radius:50%}
+.mode.on{background:var(--c);border-color:transparent;box-shadow:0 6px 22px -4px var(--c), inset 0 1px 0 rgba(255,255,255,.5)}
+.mode.on .dot{background:#fff!important}
+.mode{grid-column:span 2}.mode[data-id="web"],.mode[data-id="uber"]{grid-column:span 3}
+
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.key{
+  height:62px;border-radius:22px;border:1px solid rgba(255,255,255,.18);
+  background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.06));
+  color:#fff;font-weight:500;font-size:26px;font-family:inherit;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.35);
+}
+.key:active{background:rgba(255,255,255,.32)}
+.key.sm{font-size:20px}
+
+.add{
+  margin-top:14px;width:100%;height:62px;border:none;border-radius:22px;
+  font-weight:700;font-size:19px;font-family:inherit;color:#111;
+  background:linear-gradient(180deg,#ffe066,#ffc400);
+  box-shadow:0 10px 30px -8px rgba(255,200,0,.7), inset 0 1px 0 rgba(255,255,255,.7);
+}
+.add:disabled{opacity:.35;box-shadow:none}
+
+/* Liste */
+.section-title{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.7px;color:var(--muted);margin:20px 6px 10px}
+.list{padding:6px 0;overflow:hidden}
+.row{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid rgba(255,255,255,.08);animation:pop .35s cubic-bezier(.3,1.5,.5,1)}
+.row:last-child{border-bottom:none}
+@keyframes pop{from{transform:scale(.9);opacity:0}}
+.row .n{width:30px;height:30px;border-radius:50%;background:rgba(255,255,255,.12);display:grid;place-items:center;font-size:13px;font-weight:700}
+.row .info{flex:1}
+.row .m{font-weight:700;font-size:18px;font-variant-numeric:tabular-nums}
+.row .t{font-size:13px;color:var(--muted)}
+.tag{font-size:12px;font-weight:700;padding:5px 10px;border-radius:999px;background:var(--c)}
+.edit{border:none;background:rgba(10,132,255,.2);color:#64b5ff;width:34px;height:34px;border-radius:50%;font-size:15px}
+.row .info{cursor:pointer}
+.edit-amount{width:100%;height:84px;border-radius:24px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);
+  color:#fff;font-family:inherit;font-size:44px;font-weight:800;text-align:center;margin-bottom:14px;outline:none;user-select:text;-webkit-user-select:text}
+.edit-amount:focus{border-color:var(--accent);box-shadow:0 0 0 4px rgba(255,214,10,.2)}
+.edit-time{color:var(--muted);text-align:center;margin:-8px 0 14px;font-size:14px}
+.del{border:none;background:rgba(255,55,95,.18);color:#ff6b8a;width:34px;height:34px;border-radius:50%;font-size:16px}
+.empty-list{text-align:center;color:var(--muted);padding:28px 10px;font-size:15px}
+
+/* Barre du bas */
+.dock{
+  position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom));
+  width:min(488px,calc(100% - 32px));padding:8px;border-radius:30px;display:flex;gap:8px;z-index:5
+}
+.dock button{flex:1;height:56px;border:none;border-radius:24px;color:#fff;font-weight:700;font-size:17px;font-family:inherit;background:transparent}
+.dock .primary{background:linear-gradient(180deg,rgba(255,255,255,.95),rgba(235,235,245,.85));color:#111;box-shadow:inset 0 1px 0 #fff}
+
+/* Feuilles modales */
+.sheet-bg{position:fixed;inset:0;background:rgba(0,0,0,.45);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);z-index:10;opacity:0;pointer-events:none;transition:opacity .3s}
+.sheet-bg.open{opacity:1;pointer-events:auto}
+.sheet{
+  position:fixed;left:50%;bottom:0;transform:translate(-50%,105%);width:min(560px,100%);max-height:92vh;overflow:auto;
+  z-index:11;border-radius:32px 32px 0 0;padding:10px 20px calc(30px + env(safe-area-inset-bottom));
+  transition:transform .45s cubic-bezier(.2,1,.3,1);
+  background:linear-gradient(180deg,rgba(40,44,60,.72),rgba(20,22,32,.85));
+}
+.sheet.open{transform:translate(-50%,0)}
+.grab{width:44px;height:5px;border-radius:9px;background:rgba(255,255,255,.35);margin:4px auto 16px}
+.sheet h2{font-size:26px;font-weight:800;letter-spacing:-.4px}
+.sheet .sub{color:var(--muted);margin:2px 0 18px;text-transform:capitalize}
+
+.grand{padding:22px;text-align:center;margin-bottom:12px}
+.grand .big{font-size:48px;font-weight:800;letter-spacing:-1.2px}
+.grand .lbl{color:var(--muted);font-weight:600;font-size:13px;text-transform:uppercase;letter-spacing:.6px}
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.kpi{padding:14px 16px}
+.kpi .lbl{color:var(--muted);font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.5px}
+.kpi .v{font-size:22px;font-weight:800;margin-top:4px}
+.bymode{padding:6px 0;margin-bottom:12px}
+.bm{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid rgba(255,255,255,.08)}
+.bm:last-child{border-bottom:none}
+.bm .dot{width:12px;height:12px;border-radius:50%;background:var(--c);box-shadow:0 0 12px var(--c)}
+.bm .name{flex:1;font-weight:600}
+.bm .c{color:var(--muted);font-size:13px;margin-right:8px}
+.bm .v{font-weight:800;font-variant-numeric:tabular-nums}
+.bar{height:8px;border-radius:9px;background:rgba(255,255,255,.08);overflow:hidden;display:flex;margin:0 0 16px}
+.bar span{height:100%;background:var(--c)}
+
+table.feuille{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+table.feuille th{text-align:left;color:var(--muted);font-weight:600;font-size:12px;text-transform:uppercase;padding:10px 12px;border-bottom:1px solid rgba(255,255,255,.15)}
+table.feuille td{padding:10px 12px;border-bottom:1px solid rgba(255,255,255,.07)}
+table.feuille td.r,table.feuille th.r{text-align:right}
+.table-wrap{padding:4px 0;margin-bottom:14px;overflow:hidden}
+
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px}
+.btn{height:54px;border:none;border-radius:20px;color:#fff;font-weight:700;font-size:16px;font-family:inherit;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.2)}
+.btn.gold{background:linear-gradient(180deg,#ffe066,#ffc400);color:#111;border:none}
+.btn.red{background:rgba(255,55,95,.22);color:#ff8aa3;border-color:rgba(255,55,95,.35)}
+.btn.full{grid-column:span 2}
+
+.hist{padding:14px 16px;display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.hist .d{font-weight:700;text-transform:capitalize}
+.hist .s{color:var(--muted);font-size:13px}
+.hist .v{font-weight:800;font-size:20px}
+
+.toast{position:fixed;top:calc(16px + env(safe-area-inset-top));left:50%;transform:translate(-50%,-150%);padding:12px 20px;border-radius:999px;font-weight:700;z-index:20;transition:transform .45s cubic-bezier(.3,1.5,.5,1)}
+.toast.show{transform:translate(-50%,0)}
+
+/* Impression : feuille propre noir sur blanc */
+#print{display:none}
+@media print{
+  body{background:#fff;color:#000;padding:0}
+  .bg,.app,.dock,.sheet,.sheet-bg,.toast{display:none!important}
+  #print{display:block;font-family:Helvetica,Arial,sans-serif;color:#000;padding:20px}
+  #print h1{font-size:22px;margin-bottom:4px}
+  #print table{width:100%;border-collapse:collapse;margin-top:14px;font-size:13px}
+  #print th,#print td{border:1px solid #000;padding:6px 8px;text-align:left}
+  #print .r{text-align:right}
+}
+</style>
+</head>
+<body>
+<div class="bg"><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div></div>
+
+<div class="app">
+  <header>
+    <div>
+      <h1>Mes Courses 🚕</h1>
+      <div class="date" id="dateLbl"></div>
+    </div>
+    <button class="icon-btn glass press" id="histBtn" title="Historique">🗂️</button>
+  </header>
+
+  <div class="today glass">
+    <div>
+      <div class="lbl">Total du jour</div>
+      <div class="big" id="todayTotal">0,00 €</div>
+    </div>
+    <div class="cnt"><b id="todayCount">0</b>courses</div>
+  </div>
+
+  <div class="entry glass">
+    <div class="amount empty" id="amount">0<span class="cur">€</span></div>
+    <div class="modes" id="modes"></div>
+    <div class="pad" id="pad"></div>
+    <button class="add press" id="addBtn" disabled>Ajouter la course</button>
+  </div>
+
+  <div class="section-title">Courses d'aujourd'hui</div>
+  <div class="list glass" id="list"></div>
+</div>
+
+<div class="dock glass">
+  <button class="primary press" id="sumBtn">📋 Tout résumer</button>
+</div>
+
+<!-- Feuille résumé -->
+<div class="sheet-bg" id="bg"></div>
+<div class="sheet glass" id="sumSheet">
+  <div class="grab"></div>
+  <h2>Résumé de la journée</h2>
+  <div class="sub" id="sumDate"></div>
+  <div id="sumBody"></div>
+  <div class="actions">
+    <button class="btn press" id="printBtn">🖨️ Imprimer</button>
+    <button class="btn press" id="copyBtn">📤 Partager</button>
+    <button class="btn gold full press" id="closeDayBtn">✅ Clôturer la journée</button>
+  </div>
+</div>
+
+<!-- Feuille historique -->
+<div class="sheet glass" id="histSheet">
+  <div class="grab"></div>
+  <h2>Historique</h2>
+  <div class="sub">Tes journées clôturées</div>
+  <div id="histBody"></div>
+</div>
+
+<!-- Feuille modification -->
+<div class="sheet glass" id="editSheet">
+  <div class="grab"></div>
+  <h2>Modifier la course</h2>
+  <div class="sub" id="editSub"></div>
+  <input class="edit-amount" id="editAmount" type="text" inputmode="decimal" autocomplete="off">
+  <div class="modes" id="editModes"></div>
+  <div class="actions">
+    <button class="btn press" id="editCancel">Annuler</button>
+    <button class="btn gold press" id="editSave">Enregistrer</button>
+  </div>
+</div>
+
+<div class="toast glass" id="toast"></div>
+<div id="print"></div>
+
+<script>
+const MODES = [
+  {id:'web',   name:'Stripe Web Taxi', short:'Web Taxi', c:'var(--web)'},
+  {id:'uber',  name:'Stripe Uber',     short:'Uber',     c:'var(--uber)'},
+  {id:'cash',  name:'Cash',            short:'Cash',     c:'var(--cash)'},
+  {id:'carte', name:'Carte',           short:'Carte',    c:'var(--carte)'},
+  {id:'bon',   name:'Bon de course',   short:'Bon',      c:'var(--bon)'},
+];
+const M = Object.fromEntries(MODES.map(m=>[m.id,m]));
+const KEY_DAY='taxi.day', KEY_HIST='taxi.history';
+
+let day = JSON.parse(localStorage.getItem(KEY_DAY) || 'null') || {start: Date.now(), courses: []};
+let hist = JSON.parse(localStorage.getItem(KEY_HIST) || '[]');
+let input = '';
+let mode = null;
+
+const $ = id => document.getElementById(id);
+const eur = v => v.toLocaleString('fr-FR',{style:'currency',currency:'EUR'});
+const fmtDate = ts => new Date(ts).toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+const fmtTime = ts => new Date(ts).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
+const save = () => { localStorage.setItem(KEY_DAY, JSON.stringify(day)); localStorage.setItem(KEY_HIST, JSON.stringify(hist)); };
+const vibrate = (ms=10) => navigator.vibrate && navigator.vibrate(ms);
+
+/* ---------- Saisie ---------- */
+$('modes').innerHTML = MODES.map(m =>
+  `<button class="mode press" data-id="${m.id}" style="--c:${m.c}"><span class="dot" style="background:${m.c}"></span>${m.short}</button>`
+).join('');
+$('modes').onclick = e => {
+  const b = e.target.closest('.mode'); if(!b) return;
+  mode = b.dataset.id; vibrate();
+  document.querySelectorAll('.mode').forEach(x => x.classList.toggle('on', x === b));
+  refreshEntry();
+};
+
+const keys = ['1','2','3','4','5','6','7','8','9',',','0','⌫'];
+$('pad').innerHTML = keys.map(k => `<button class="key press ${k==='⌫'?'sm':''}" data-k="${k}">${k}</button>`).join('');
+$('pad').onclick = e => {
+  const b = e.target.closest('.key'); if(!b) return;
+  const k = b.dataset.k; vibrate();
+  if(k === '⌫') input = input.slice(0,-1);
+  else if(k === ',') { if(!input.includes(',')) input = (input || '0') + ','; }
+  else {
+    if(input.includes(',') && input.split(',')[1].length >= 2) return;
+    if(input === '0') input = '';
+    if(input.replace(',','').length >= 6) return;
+    input += k;
+  }
+  refreshEntry();
+};
+const amountValue = () => parseFloat((input || '0').replace(',','.')) || 0;
+
+function refreshEntry(){
+  const a = $('amount');
+  a.classList.toggle('empty', !input);
+  a.innerHTML = (input || '0') + '<span class="cur">€</span>';
+  $('addBtn').disabled = !(amountValue() > 0 && mode);
+  $('addBtn').textContent = mode ? `Ajouter · ${M[mode].short}` : 'Choisis le mode de paiement';
+  if(!input && !mode) $('addBtn').textContent = 'Ajouter la course';
+}
+
+$('addBtn').onclick = () => {
+  const v = amountValue(); if(!(v > 0) || !mode) return;
+  day.courses.push({id: Date.now(), t: Date.now(), amount: Math.round(v*100)/100, mode});
+  save(); vibrate(25);
+  toast(`Course ajoutée · ${eur(v)}`);
+  input = ''; mode = null;
+  document.querySelectorAll('.mode').forEach(x => x.classList.remove('on'));
+  refreshEntry(); render();
+};
+
+/* ---------- Liste ---------- */
+function render(){
+  $('dateLbl').textContent = fmtDate(day.start);
+  const total = day.courses.reduce((s,c)=>s+c.amount,0);
+  $('todayTotal').textContent = eur(total);
+  $('todayCount').textContent = day.courses.length;
+  if(!day.courses.length){
+    $('list').innerHTML = `<div class="empty-list">Aucune course pour l'instant.<br>Tape le montant, choisis le paiement, et ajoute ✨</div>`;
+    return;
+  }
+  $('list').innerHTML = day.courses.map((c,i)=>({c,i})).reverse().map(({c,i}) => `
+    <div class="row" data-id="${c.id}">
+      <div class="n">${i+1}</div>
+      <div class="info"><div class="m">${eur(c.amount)}</div><div class="t">${fmtTime(c.t)}</div></div>
+      <span class="tag" style="--c:${M[c.mode].c}">${M[c.mode].short}</span>
+      <button class="edit press" data-id="${c.id}" title="Modifier">✏️</button>
+      <button class="del press" data-id="${c.id}" title="Supprimer">✕</button>
+    </div>`).join('');
+}
+$('list').onclick = e => {
+  const ed = e.target.closest('.edit') || (e.target.closest('.info') && e.target.closest('.row'));
+  if(ed) return openEdit(ed.dataset.id);
+  const b = e.target.closest('.del'); if(!b) return;
+  const c = day.courses.find(x => x.id == b.dataset.id);
+  if(confirm(`Supprimer la course de ${eur(c.amount)} (${M[c.mode].name}) ?`)){
+    day.courses = day.courses.filter(x => x !== c); save(); render();
+  }
+};
+
+/* ---------- Modifier ---------- */
+let editing = null, editMode = null;
+$('editModes').innerHTML = MODES.map(m =>
+  `<button class="mode press" data-id="${m.id}" style="--c:${m.c}"><span class="dot" style="background:${m.c}"></span>${m.short}</button>`
+).join('');
+const paintEditModes = () => document.querySelectorAll('#editModes .mode').forEach(x => x.classList.toggle('on', x.dataset.id === editMode));
+$('editModes').onclick = e => { const b = e.target.closest('.mode'); if(!b) return; editMode = b.dataset.id; vibrate(); paintEditModes(); };
+function openEdit(id){
+  editing = day.courses.find(x => x.id == id); if(!editing) return;
+  const n = day.courses.indexOf(editing) + 1;
+  editMode = editing.mode; paintEditModes();
+  $('editSub').textContent = `Course n°${n} · ${fmtTime(editing.t)}`;
+  $('editSub').style.textTransform = 'none';
+  $('editAmount').value = editing.amount.toFixed(2).replace('.', ',');
+  openSheet('editSheet');
+  setTimeout(() => { $('editAmount').focus(); $('editAmount').select(); }, 350);
+}
+$('editCancel').onclick = closeSheets;
+$('editSave').onclick = () => {
+  const v = parseFloat($('editAmount').value.replace(/\s|€/g,'').replace(',', '.'));
+  if(!(v > 0)) { toast('Montant invalide'); return; }
+  editing.amount = Math.round(v*100)/100; editing.mode = editMode;
+  save(); render(); closeSheets(); vibrate(25);
+  toast(`Course modifiée · ${eur(editing.amount)}`);
+};
+$('editAmount').addEventListener('keydown', e => { if(e.key === 'Enter') $('editSave').click(); });
+
+/* ---------- Résumé ---------- */
+function compute(d){
+  const by = {}; MODES.forEach(m => by[m.id] = {n:0, total:0});
+  d.courses.forEach(c => { by[c.mode].n++; by[c.mode].total += c.amount; });
+  const total = d.courses.reduce((s,c)=>s+c.amount,0);
+  const stripe = by.web.total + by.uber.total;
+  const electro = stripe + by.carte.total;
+  return {by,total,n:d.courses.length,stripe,electro,
+          cash: by.cash.total, bon: by.bon.total,
+          moy: d.courses.length ? total/d.courses.length : 0};
+}
+
+function summaryHTML(d){
+  const s = compute(d);
+  const bar = s.total ? MODES.map(m => `<span style="--c:${m.c};width:${s.by[m.id].total/s.total*100}%"></span>`).join('') : '';
+  return `
+    <div class="grand glass"><div class="lbl">Total encaissé</div><div class="big">${eur(s.total)}</div>
+      <div class="lbl" style="margin-top:6px;text-transform:none;letter-spacing:0">${s.n} course${s.n>1?'s':''} · moyenne ${eur(s.moy)}</div></div>
+    <div class="bar">${bar}</div>
+    <div class="bymode glass">
+      ${MODES.map(m => `<div class="bm" style="--c:${m.c}"><span class="dot"></span><span class="name">${m.name}</span>
+        <span class="c">${s.by[m.id].n} course${s.by[m.id].n>1?'s':''}</span><span class="v">${eur(s.by[m.id].total)}</span></div>`).join('')}
+    </div>
+    <div class="kpis">
+      <div class="kpi glass"><div class="lbl">💵 Cash à remettre</div><div class="v">${eur(s.cash)}</div></div>
+      <div class="kpi glass"><div class="lbl">🎟️ Bons de course</div><div class="v">${eur(s.bon)}</div></div>
+      <div class="kpi glass"><div class="lbl">Total Stripe</div><div class="v">${eur(s.stripe)}</div></div>
+      <div class="kpi glass"><div class="lbl">Électronique</div><div class="v">${eur(s.electro)}</div></div>
+    </div>
+    <div class="section-title" style="margin-top:6px">Détail des courses</div>
+    <div class="table-wrap glass">
+      <table class="feuille"><tr><th>N°</th><th>Heure</th><th>Paiement</th><th class="r">Montant</th></tr>
+      ${d.courses.map((c,i)=>`<tr><td>${i+1}</td><td>${fmtTime(c.t)}</td><td>${M[c.mode].name}</td><td class="r">${eur(c.amount)}</td></tr>`).join('')
+        || '<tr><td colspan="4" style="text-align:center;color:var(--muted)">Aucune course</td></tr>'}
+      </table>
+    </div>`;
+}
+
+function summaryText(d){
+  const s = compute(d);
+  let t = `RÉSUMÉ TAXI — ${fmtDate(d.start)}\n\n`;
+  d.courses.forEach((c,i)=> t += `${String(i+1).padStart(2,' ')}. ${fmtTime(c.t)}  ${M[c.mode].name.padEnd(16,' ')} ${eur(c.amount)}\n`);
+  t += `\n`;
+  MODES.forEach(m => t += `${m.name} (${s.by[m.id].n}) : ${eur(s.by[m.id].total)}\n`);
+  t += `\nTotal Stripe : ${eur(s.stripe)}\nCash à remettre : ${eur(s.cash)}\nNombre de courses : ${s.n}\nTOTAL : ${eur(s.total)}`;
+  return t;
+}
+
+function printHTML(d){
+  const s = compute(d);
+  return `<h1>Feuille de route — Taxi</h1><div>${fmtDate(d.start)}</div>
+    <table><tr><th>N°</th><th>Heure</th><th>Mode de paiement</th><th class="r">Montant</th></tr>
+    ${d.courses.map((c,i)=>`<tr><td>${i+1}</td><td>${fmtTime(c.t)}</td><td>${M[c.mode].name}</td><td class="r">${eur(c.amount)}</td></tr>`).join('')}</table>
+    <table>${MODES.map(m=>`<tr><td>${m.name}</td><td>${s.by[m.id].n} course(s)</td><td class="r">${eur(s.by[m.id].total)}</td></tr>`).join('')}
+    <tr><td><b>Total Stripe</b></td><td></td><td class="r"><b>${eur(s.stripe)}</b></td></tr>
+    <tr><td><b>Cash à remettre</b></td><td></td><td class="r"><b>${eur(s.cash)}</b></td></tr>
+    <tr><td><b>TOTAL</b></td><td>${s.n} courses</td><td class="r"><b>${eur(s.total)}</b></td></tr></table>`;
+}
+
+let shown = null; // jour affiché dans le résumé
+function openSummary(d, isToday){
+  shown = d;
+  $('sumDate').textContent = fmtDate(d.start);
+  $('sumBody').innerHTML = summaryHTML(d);
+  $('closeDayBtn').style.display = isToday ? '' : 'none';
+  openSheet('sumSheet');
+}
+$('sumBtn').onclick = () => openSummary(day, true);
+$('printBtn').onclick = () => { $('print').innerHTML = printHTML(shown); window.print(); };
+$('copyBtn').onclick = async () => {
+  const text = summaryText(shown);
+  try{
+    if(navigator.share) await navigator.share({title:'Résumé taxi', text});
+    else { await navigator.clipboard.writeText(text); toast('Résumé copié 📋'); }
+  }catch(e){}
+};
+$('closeDayBtn').onclick = () => {
+  if(!day.courses.length) return toast('Aucune course à clôturer');
+  if(!confirm('Clôturer la journée ? Elle sera rangée dans l\'historique et une nouvelle journée commencera.')) return;
+  hist.unshift({...day, end: Date.now()});
+  day = {start: Date.now(), courses: []};
+  save(); render(); closeSheets(); toast('Journée clôturée ✅');
+};
+
+/* ---------- Historique ---------- */
+$('histBtn').onclick = () => {
+  $('histBody').innerHTML = hist.length ? hist.map((d,i) => {
+    const s = compute(d);
+    return `<div class="hist glass press" data-i="${i}"><div><div class="d">${fmtDate(d.start)}</div>
+      <div class="s">${s.n} courses · cash ${eur(s.cash)}</div></div><div class="v">${eur(s.total)}</div></div>`;
+  }).join('') : '<div class="empty-list">Pas encore de journée clôturée.</div>';
+  openSheet('histSheet');
+};
+$('histBody').onclick = e => {
+  const h = e.target.closest('.hist'); if(!h) return;
+  closeSheets(); setTimeout(() => openSummary(hist[h.dataset.i], false), 250);
+};
+
+/* ---------- Feuilles ---------- */
+function openSheet(id){ $('bg').classList.add('open'); $(id).classList.add('open'); }
+function closeSheets(){ $('bg').classList.remove('open'); document.querySelectorAll('.sheet').forEach(s=>s.classList.remove('open')); }
+$('bg').onclick = closeSheets;
+document.querySelectorAll('.sheet').forEach(sh => { // glisser vers le bas pour fermer
+  let y0=null;
+  sh.addEventListener('touchstart', e => { if(sh.scrollTop<=0) y0 = e.touches[0].clientY; }, {passive:true});
+  sh.addEventListener('touchend', e => { if(y0!==null && e.changedTouches[0].clientY - y0 > 90) closeSheets(); y0=null; });
+});
+
+let tt;
+function toast(msg){ const t=$('toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(tt); tt=setTimeout(()=>t.classList.remove('show'),1800); }
+
+refreshEntry(); render();
+if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
